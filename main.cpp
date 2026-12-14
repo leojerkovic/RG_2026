@@ -7,6 +7,8 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+#include <my_classes/my_shader.h>
+
 #include <iostream>
 #include <vector>
 #include <string>
@@ -18,6 +20,9 @@ struct Vertice {
     float z;
     float u;
     float v;
+    float nx;
+    float ny;
+    float nz;
 };
 
 struct Index {
@@ -56,52 +61,12 @@ bool firstMouse = true;
 //scroll (fov)
 float fov = 45.0f;
 
-const char* vertexShaderSource = R"(
-#version 330 core
-layout (location = 0) in vec3 aPos;
-layout (location = 1) in vec2 aTexCord;
-
-uniform vec2 Move;
-uniform mat4 transform;
-uniform mat4 model;
-uniform mat4 view;
-uniform mat4 projection;
-
-out vec2 TexCord;
-
-void main(){
-    gl_Position = projection * view * model * transform * vec4(aPos.x + Move.x, aPos.y + Move.y, aPos.z, 1.0);
-    TexCord=aTexCord;
-}
-)";
-
-const char* fragmentShaderSource = R"(
-#version 330 core
-in vec2 TexCord;
-
-uniform vec4 ourColor;
-uniform sampler2D tex;
-
-out vec4 FragColor;
-
-void main(){
-    FragColor = texture(tex, TexCord) * ourColor;
-}
-)";
-
 int main()
 {
-    // testing loadObj()
+    // Loading .obj file
     std::vector<Vertice> vertices;
     std::vector<Index> indices;
-    loadObj(vertices, indices, "C:/Users/leoje/Desktop/RG/Vjezbe/3/cube_vertices.obj");
-    for (auto& i : vertices) {
-        std::cout << "Vertice: " << i.x << " " << i.y << " " << i.z << std::endl;
-        std::cout << "Texture: " << i.u << " " << i.v << std::endl;
-    }
-    for (auto& i : indices) {
-        std::cout << "Face: " << i.x << " " << i.y << " " << i.z << std::endl;
-    }
+    loadObj(vertices, indices, "C:/Users/leoje/Desktop/RG/Vjezbe/4/cube_normals.obj");
 
     // glfw: initialize and configure
     // ------------------------------
@@ -136,59 +101,12 @@ int main()
 
     // build and compile our shader program
     // ------------------------------------
-    // vertex shader
-    unsigned int vertexShader = glCreateShader(GL_VERTEX_SHADER);
-    glShaderSource(vertexShader, 1, &vertexShaderSource, NULL);
-    glCompileShader(vertexShader);
-    // check for shader compile errors
-    int success;
-    char infoLog[512];
-    glGetShaderiv(vertexShader, GL_COMPILE_STATUS, &success);
-    if (!success)
-    {
-        glGetShaderInfoLog(vertexShader, 512, NULL, infoLog);
-        std::cout << "ERROR::SHADER::VERTEX::COMPILATION_FAILED\n" << infoLog << std::endl;
-    }
-    // fragment shader
-    unsigned int fragmentShader = glCreateShader(GL_FRAGMENT_SHADER);
-    glShaderSource(fragmentShader, 1, &fragmentShaderSource, NULL);
-    glCompileShader(fragmentShader);
-    // check for shader compile errors
-    glGetShaderiv(fragmentShader, GL_COMPILE_STATUS, &success);
-    if (!success)
-    {
-        glGetShaderInfoLog(fragmentShader, 512, NULL, infoLog);
-        std::cout << "ERROR::SHADER::FRAGMENT::COMPILATION_FAILED\n" << infoLog << std::endl;
-    }
-    // link shaders
-    unsigned int shaderProgram = glCreateProgram();
-    glAttachShader(shaderProgram, vertexShader);
-    glAttachShader(shaderProgram, fragmentShader);
-    glLinkProgram(shaderProgram);
-    // check for linking errors
-    glGetProgramiv(shaderProgram, GL_LINK_STATUS, &success);
-    if (!success) {
-        glGetProgramInfoLog(shaderProgram, 512, NULL, infoLog);
-        std::cout << "ERROR::SHADER::PROGRAM::LINKING_FAILED\n" << infoLog << std::endl;
-    }
-    glDeleteShader(vertexShader);
-    glDeleteShader(fragmentShader);
+    Shader lightingShader("basic_lighting.vs", "basic_lighting.fs");
+    Shader lightCubeShader("light_cube.vs", "light_cube.fs");
 
-    // set up vertex data (and buffer(s)) and configure vertex attributes
-    // ------------------------------------------------------------------
-    /*float vertices[] = {
-         0.5f,  0.5f, 0.0f,  // top right
-         0.5f, -0.5f, 0.0f,  // bottom right
-        -0.5f, -0.5f, 0.0f,  // bottom left
-        -0.5f,  0.5f, 0.0f   // top left 
-    };
-    unsigned int indices[] = {  // note that we start from 0!
-        0, 1, 3,  // first Triangle
-        1, 2, 3   // second Triangle
-    };*/
 
     glm::vec3 cubePositions[] = {
-        glm::vec3(0.0f,  0.0f,  0.0f),
+        /*glm::vec3(0.0f,  0.0f,  0.0f),
         glm::vec3(2.0f,  5.0f, -15.0f),
         glm::vec3(-1.5f, -2.2f, -2.5f),
         glm::vec3(-3.8f, -2.0f, -12.3f),
@@ -198,44 +116,55 @@ int main()
         glm::vec3(1.5f,  2.0f, -2.5f),
         glm::vec3(1.5f,  0.2f, -1.5f),
         glm::vec3(-1.3f,  1.0f, -1.5f),
-        glm::vec3(3.0f, 3.0f, 10.0f)
+        glm::vec3(3.0f, 3.0f, 10.0f)*/
+        glm::vec3(-1.5f,  0.0f,  0.0f),
+        glm::vec3(0.0f,  0.0f,  0.0f),
+        glm::vec3(1.5f,  0.0f,  0.0f),
+    };
+
+    glm::vec3 cubeColors[] = {
+        glm::vec3(0.82f, 0.13f, 0.92f),
+        glm::vec3(0.33f, 0.71f, 0.34f),
+        glm::vec3(0.91f, 0.14f, 0.14f),
     };
 
     // loading textures:
     unsigned int texture;
     loadTexture(texture, "C:/Users/leoje/Desktop/RG/Vjezbe/2/container.jpg");
 
-    unsigned int VBO, VAO, EBO;
-    glGenVertexArrays(1, &VAO);
+    unsigned int VBO, cubeVAO, EBO;
+    glGenVertexArrays(1, &cubeVAO);
     glGenBuffers(1, &VBO);
     glGenBuffers(1, &EBO);
-    // bind the Vertex Array Object first, then bind and set vertex buffer(s), and then configure vertex attributes(s).
-    glBindVertexArray(VAO);
-    
+    glBindVertexArray(cubeVAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(Vertice), vertices.data(), GL_STATIC_DRAW);
-    
+    glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(Vertice), vertices.data(), GL_STATIC_DRAW);   
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(Index), indices.data(), GL_STATIC_DRAW);
 
-    //for pozition of vertices
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
+    //for position of vertices
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertice), (void*)0);
     glEnableVertexAttribArray(0);
 
     //for position of textures
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3 * sizeof(float)));
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(Vertice), (void*)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
 
-    // note that this is allowed, the call to glVertexAttribPointer registered VBO as the vertex attribute's bound vertex buffer object so afterwards we can safely unbind
+    //for position of normals
+    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(Vertice), (void*)(5 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+
+    unsigned int lightVAO;
+    glGenVertexArrays(1, &lightVAO);
+    glBindVertexArray(lightVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO); 
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertice), (void*)0);
+    glEnableVertexAttribArray(0);
+
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 
-    // remember: do NOT unbind the EBO while a VAO is active as the bound element buffer object IS stored in the VAO; keep the EBO bound.
-    //glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-
-    // You can unbind the VAO afterwards so other VAO calls won't accidentally modify this VAO, but this rarely happens. Modifying other
-    // VAOs requires a call to glBindVertexArray anyways so we generally don't unbind VAOs (nor VBOs) when it's not directly necessary.
     glBindVertexArray(0);
-
 
     // uncomment this call to draw in wireframe polygons.
     //glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
@@ -249,6 +178,10 @@ int main()
 
     //capture scroll
     glfwSetScrollCallback(window, scroll_callback);
+
+    // light source position
+    glm::vec3 baseLightPos(0.0f, 1.0f, 0.0f); //2 1 2 for right fixed
+    glm::vec3 lightPos = baseLightPos;
     
     // render loop
     // -----------
@@ -263,74 +196,74 @@ int main()
         glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); //also clear depth buffer
 
-        // draw our first triangle
-        glUseProgram(shaderProgram);
+        //Moving light cube
+        float timeValue = glfwGetTime();
+        float xMove = 2 * sin(timeValue);
+        float zMove = 2 * cos(timeValue);
+        lightPos = glm::vec3(baseLightPos.x + xMove, baseLightPos.y, baseLightPos.z + zMove);
+
+        //Switching color
+        float R = sin(timeValue + 2 * 3.14 / 3);
+        float G = sin(timeValue + 4 * 3.14 / 3);
+        float B = sin(timeValue);
+
+        
+
+        //PROJECTION --> VIEW --> MODEL
+        /*float aspect = (float)SCR_WIDTH / (float)SCR_HEIGHT;
+        projection = glm::ortho(-2.0f * aspect, 2.0f * aspect, -2.0f, 2.0f, 0.1f, 100.0f);*/
+        glm::mat4 projection;
+        projection = glm::perspective(glm::radians(fov), (float)SCR_WIDTH / (float)SCR_HEIGHT, 0.1f, 100.0f);
+
+        glm::mat4 view;
+        view = glm::lookAt(cameraPos, cameraPos + cameraFront, cameraUp);
+
+        // use cube shader + extra
+        lightingShader.use();
+        lightingShader.setVec3("lightColor", 1.0f, 1.0f, 1.0f);
+        lightingShader.setMat4("projection", projection);
+        lightingShader.setMat4("view", view);
+        lightingShader.setVec3("lightPos", lightPos);
+        lightingShader.setVec3("viewPos", cameraPos);
 
         // Adding texture (binding)
-        glBindTexture(GL_TEXTURE_2D, texture);
+        //glBindTexture(GL_TEXTURE_2D, texture);
 
-        glBindVertexArray(VAO); // seeing as we only have a single VAO there's no need to bind it every time, but we'll do so to keep things a bit more organized
         //glDrawArrays(GL_TRIANGLES, 0, 36); //if indices arent specified use this
         //glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0); //if they are use this
-        //glBindVertexArray(0); // no need to unbind it every time
 
-        for (unsigned int i = 0; i < sizeof(cubePositions)/sizeof(cubePositions[0]); i++)
+        glBindVertexArray(cubeVAO);
+        int cubeNumber = sizeof(cubePositions) / sizeof(cubePositions[0]);
+        for (unsigned int i = 0; i < cubeNumber; i++)
         {
-            std::cout << i;
             glm::mat4 model = glm::mat4(1.0f);
             model = glm::translate(model, cubePositions[i]);
             float angle = 20.0f * i;
             model = glm::rotate(model, glm::radians(angle), glm::vec3(1.0f, 0.3f, 0.5f));
-            int modelLocation = glGetUniformLocation(shaderProgram, "model");
-            glUniformMatrix4fv(modelLocation, 1, GL_FALSE, glm::value_ptr(model));
-
-            glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
+            float specularStrength = (cubeNumber > 1) ? (float)i / (float)(cubeNumber - 1) : 0.5f;
+            lightingShader.setMat4("model", model);
+            lightingShader.setFloat("specularStrength", specularStrength);
+            lightingShader.setVec3("objectColor", cubeColors[i]);
+            glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0); //using glDraw here
         }
-
-        //Moving vertices
-        float timeValue = glfwGetTime();
-        float xMove = sin(timeValue) / 2;
-        float yMove = sin(timeValue + 3.14) / 2;
-        int vertexMoveLocation = glGetUniformLocation(shaderProgram, "Move");
-        glUniform2f(vertexMoveLocation, xMove, yMove);
-
-        //Switching color
-        float R = sin(timeValue + 2*3.14/3);
-        float G = sin(timeValue + 4*3.14/3);
-        float B = sin(timeValue);
-        int vertexColorLocation = glGetUniformLocation(shaderProgram, "ourColor");
-        glUniform4f(vertexColorLocation, R, G, B, 1.0f);
-
-        //Transforming
-        glm::mat4 trans = glm::mat4(1.0f);
-        trans = glm::rotate(trans, glm::radians(0.0f), glm::vec3(0.0, 0.0, 1.0));
-        int vertexRotationLocation = glGetUniformLocation(shaderProgram, "transform");
-        glUniformMatrix4fv(vertexRotationLocation, 1, GL_FALSE, glm::value_ptr(trans));
-
-        //PROJECTION --> VIEW --> MODEL
-        /*glm::mat4 model = glm::mat4(1.0f);
-        model = glm::rotate(model, glm::radians(-55.0f), glm::vec3(1.0f, 0.0f, 0.0f));
-        int modelLocation = glGetUniformLocation(shaderProgram, "model");
-        glUniformMatrix4fv(modelLocation, 1, GL_FALSE, glm::value_ptr(model));*/
-
-        /*glm::mat4 view = glm::mat4(1.0f);
-        view = glm::translate(view, glm::vec3(0.0f, 0.0f, -3.0f));*/
-        glm::mat4 view;
-        view = glm::lookAt(cameraPos, cameraPos + cameraFront, cameraUp);
-        int viewLocation = glGetUniformLocation(shaderProgram, "view");
-        glUniformMatrix4fv(viewLocation, 1, GL_FALSE, glm::value_ptr(view));
-
-        glm::mat4 projection;
-        projection = glm::perspective(glm::radians(fov), (float)SCR_WIDTH / (float)SCR_HEIGHT, 0.1f, 100.0f);
-        /*float aspect = (float)SCR_WIDTH / (float)SCR_HEIGHT;
-        projection = glm::ortho(-2.0f * aspect, 2.0f * aspect, -2.0f, 2.0f, 0.1f, 100.0f);*/
-        int projectionLocation = glGetUniformLocation(shaderProgram, "projection");
-        glUniformMatrix4fv(projectionLocation, 1, GL_FALSE, glm::value_ptr(projection));
 
         //deltas
         float currentFrame = glfwGetTime();
         deltaTime = currentFrame - lastFrame;
         lastFrame = currentFrame;
+
+        // use lighting shader + extra
+        lightCubeShader.use();
+        glm::mat4 lightModel = glm::mat4(1.0f);
+        lightModel = glm::translate(lightModel, lightPos);
+        lightModel = glm::scale(lightModel, glm::vec3(0.2f));
+        lightCubeShader.setMat4("projection", projection);
+        lightCubeShader.setMat4("view", view);
+        lightCubeShader.setMat4("model", lightModel);
+        //lightCubeShader.setVec2("move", move);
+
+        glBindVertexArray(lightVAO);
+        glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
 
         // glfw: swap buffers and poll IO events (keys pressed/released, mouse moved etc.)
         // -------------------------------------------------------------------------------
@@ -340,10 +273,9 @@ int main()
 
     // optional: de-allocate all resources once they've outlived their purpose:
     // ------------------------------------------------------------------------
-    glDeleteVertexArrays(1, &VAO);
+    glDeleteVertexArrays(1, &cubeVAO);
     glDeleteBuffers(1, &VBO);
     glDeleteBuffers(1, &EBO);
-    glDeleteProgram(shaderProgram);
 
     // glfw: terminate, clearing all previously allocated GLFW resources.
     // ------------------------------------------------------------------
@@ -366,6 +298,10 @@ void processInput(GLFWwindow* window)
         cameraPos -= glm::normalize(glm::cross(cameraFront, cameraUp)) * cameraSpeed;
     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
         cameraPos += glm::normalize(glm::cross(cameraFront, cameraUp)) * cameraSpeed;
+    if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS)
+        cameraPos += cameraSpeed * cameraUp;
+    if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS)
+        cameraPos -= cameraSpeed * cameraUp;
 }
 
 void mouse_callback(GLFWwindow* window, double xpos, double ypos)
@@ -428,15 +364,20 @@ void loadObj(std::vector<Vertice>& vertices, std::vector<Index>& indices, std::s
     std::string type;
     Vertice vertice;
     Index index;
-    int order = 0;
+    int orderT = 0;
+    int orderN = 0;
     while (file >> type) {
         if (type == "v") {
             file >> vertice.x >> vertice.y >> vertice.z;
             vertices.push_back(vertice);
         }
         else if (type == "vt") {
-            file >> vertices[order].u >> vertices[order].v;
-            order++;
+            file >> vertices[orderT].u >> vertices[orderT].v;
+            orderT++;
+        }
+        else if (type == "vn") {
+            file >> vertices[orderN].nx >> vertices[orderN].ny >> vertices[orderN].nz;
+            orderN++;
         }
         else if (type == "f") {
             file >> index.x >> index.y >> index.z;
